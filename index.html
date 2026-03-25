@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>名句重組大挑戰 🏆</title>
+    <style>
+        :root {
+            --primary: #FF6B6B;
+            --secondary: #4ECDC4;
+            --accent: #FFE66D;
+            --bg: #F7FFF7;
+            --text: #2F3542;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            text-align: center;
+            margin: 0;
+            padding: 20px;
+            background-image: radial-gradient(#4ECDC4 1px, transparent 1px);
+            background-size: 30px 30px;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            border: 4px solid var(--secondary);
+        }
+        h1 { color: var(--primary); font-size: 2.5em; text-shadow: 2px 2px 0px var(--accent); }
+        .hidden { display: none !important; }
+        
+        input {
+            padding: 15px;
+            font-size: 1.2em;
+            border: 2px solid var(--secondary);
+            border-radius: 10px;
+            width: 80%;
+            max-width: 300px;
+            margin: 10px 0;
+            text-align: center;
+        }
+        button {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 1.2em;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            font-weight: bold;
+            margin-top: 20px;
+        }
+        button:hover { transform: translateY(-3px); box-shadow: 0 5px 15px rgba(255,107,107,0.4); }
+
+        .stats {
+            display: flex;
+            justify-content: space-between;
+            font-size: 1.2em;
+            font-weight: bold;
+            margin-bottom: 20px;
+            background: var(--accent);
+            padding: 10px 20px;
+            border-radius: 15px;
+        }
+        .drop-zone {
+            min-height: 80px;
+            background: #f1f2f6;
+            border: 3px dashed var(--secondary);
+            border-radius: 15px;
+            margin: 20px 0;
+            padding: 15px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+            align-items: center;
+        }
+        .char-pool {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+            margin-top: 30px;
+        }
+        .char-box {
+            background: white;
+            border: 2px solid var(--primary);
+            font-size: 1.5em;
+            width: 45px;
+            height: 45px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border-radius: 10px;
+            cursor: pointer;
+            user-select: none;
+            transition: all 0.2s;
+            box-shadow: 0 4px 0 var(--primary);
+        }
+        .char-box:active { transform: translateY(4px); box-shadow: 0 0 0 var(--primary); }
+        .char-box.in-target { border-color: var(--secondary); box-shadow: 0 4px 0 var(--secondary); }
+        
+        .feedback { font-size: 1.5em; font-weight: bold; min-height: 35px; margin: 15px 0; }
+        .correct { color: #2ed573; }
+        .wrong { color: #ff4757; animation: shake 0.5s; }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            75% { transform: translateX(10px); }
+        }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { padding: 12px; border-bottom: 2px solid #eee; font-size: 1.1em; }
+        th { background: var(--secondary); color: white; }
+        tr:nth-child(even) { background-color: #f9f9f9; }
+        
+        #loading-msg { color: var(--secondary); font-weight: bold; margin: 20px 0; }
+    </style>
+</head>
+<body>
+
+<div class="container" id="login-screen">
+    <h1>📚 名句重組大挑戰 🧩</h1>
+    <p>溫習小遊戲！請輸入你的班別和姓名開始挑戰：</p>
+    <p style="font-size: 2em;">👩‍🎓👨‍🎓</p>
+    <input type="text" id="username" placeholder="如：2B 陳一心" required>
+    <br>
+    <button onclick="startGame()">🚀 開始遊戲</button>
+</div>
+
+<div class="container hidden" id="game-screen">
+    <div class="stats">
+        <span>👤 挑戰者: <span id="display-name"></span></span>
+        <span>⏱️ 時間: <span id="timer">00:00</span></span>
+        <span>📝 題號: <span id="question-count">1</span>/10</span>
+    </div>
+    
+    <h3>請依順序點擊下方字塊，重組正確的名句：</h3>
+    <div class="drop-zone" id="target-zone"></div>
+    
+    <div class="feedback" id="feedback-msg"></div>
+    
+    <div class="char-pool" id="pool-zone"></div>
+    
+    <button onclick="resetCurrent()" style="background-color: #ffa502;">🔄 重置此題</button>
+</div>
+
+<div class="container hidden" id="result-screen">
+    <h1>🎉 挑戰完成！ 🎉</h1>
+    <h2 id="final-msg"></h2>
+    
+    <h3>🏆 班級雲端排行榜 (Top 10)</h3>
+    <div id="loading-msg">正在同步數據到雲端... ⏳</div>
+    <table id="leaderboard-table" class="hidden">
+        <thead>
+            <tr>
+                <th>排名</th>
+                <th>姓名</th>
+                <th>總時間</th>
+            </tr>
+        </thead>
+        <tbody id="leaderboard-body"></tbody>
+    </table>
+    
+    <button onclick="location.reload()">再玩一次 🎮</button>
+</div>
+
+<script>
+    // ⚠️ 請將下方的引號內容替換為你在 Google Apps Script 部署後獲得的網址！
+    const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx2UeRFJT8ajBQqSSjkDr6Tlwd4HgOzEifVLwbrjmI0OGfR2otj6-VB6nRbFRkT3AEm/exec";
+
+    const quotes = [
+        "我自橫刀向天笑，去留肝膽兩崑崙。",
+        "我勸天公重抖擻，不拘一格降人材。",
+        "良藥苦於口而利於病，忠言逆於耳而利於行。湯武以諤諤而昌，桀紂以唯唯而亡。",
+        "治大國，若烹小鮮。",
+        "物與物相殘，人且惡之，乃有憑權位，張爪牙，殘民以自肥者，何也？",
+        "非賢而賢用之，與愛而用之同；賢誠賢而舉之，與用所愛異狀。",
+        "禹思天下有溺者，由己溺之也；稷思天下有飢者，由己飢之也，是以如此其急也。",
+        "苟利國家生死以，豈因禍福避趨之。",
+        "域民不以封疆之界，固國不以山諗之險，威天下不以兵革之利，得道者多助，失道者寡助。",
+        "憑君莫話封侯事，一將功成萬骨枯。"
+    ];
+
+    let currentQuotes = [];
+    let currentQIndex = 0;
+    let currentUser = "";
+    let startTime;
+    let timerInterval;
+    let selectedChars = [];
+    let currentTargetString = "";
+
+    function shuffle(array) {
+        let currentIndex = array.length, randomIndex;
+        while (currentIndex !== 0) {
+            randomIndex = Math.floor(Math.random() * currentIndex);
+            currentIndex--;
+            [array[currentIndex], array[randomIndex]] = [array[randomIndex], array[currentIndex]];
+        }
+        return array;
+    }
+
+    function formatTime(seconds) {
+        const m = Math.floor(seconds / 60).toString().padStart(2, '0');
+        const s = (seconds % 60).toString().padStart(2, '0');
+        return `${m}:${s}`;
+    }
+
+    function startGame() {
+        const nameInput = document.getElementById('username').value.trim();
+        if(!nameInput) {
+            alert("請先輸入班別及姓名喔！");
+            return;
+        }
+        currentUser = nameInput;
+        document.getElementById('display-name').innerText = currentUser;
+        
+        document.getElementById('login-screen').classList.add('hidden');
+        document.getElementById('game-screen').classList.remove('hidden');
+        
+        currentQuotes = shuffle([...quotes]);
+        currentQIndex = 0;
+        
+        startTime = Date.now();
+        timerInterval = setInterval(updateTimer, 1000);
+        
+        loadQuestion();
+    }
+
+    function updateTimer() {
+        const elapsed = Math.floor((Date.now() - startTime) / 1000);
+        document.getElementById('timer').innerText = formatTime(elapsed);
+    }
+
+    function loadQuestion() {
+        document.getElementById('question-count').innerText = currentQIndex + 1;
+        document.getElementById('feedback-msg').innerText = "";
+        document.getElementById('feedback-msg').className = "feedback";
+        
+        currentTargetString = currentQuotes[currentQIndex];
+        const chars = currentTargetString.split('');
+        const shuffledChars = shuffle([...chars]);
+        
+        selectedChars = [];
+        renderPool(shuffledChars);
+        renderTarget();
+    }
+
+    function renderPool(chars) {
+        const pool = document.getElementById('pool-zone');
+        pool.innerHTML = '';
+        chars.forEach((char, index) => {
+            const box = document.createElement('div');
+            box.className = 'char-box';
+            box.innerText = char;
+            box.onclick = () => selectChar(char, index, box);
+            pool.appendChild(box);
+        });
+    }
+
+    function renderTarget() {
+        const target = document.getElementById('target-zone');
+        target.innerHTML = '';
+        selectedChars.forEach((char) => {
+            const box = document.createElement('div');
+            box.className = 'char-box in-target';
+            box.innerText = char.text;
+            target.appendChild(box);
+        });
+    }
+
+    function selectChar(char, index, element) {
+        if(element.style.visibility === 'hidden') return;
+        
+        element.style.visibility = 'hidden';
+        selectedChars.push({text: char, id: index, elem: element});
+        renderTarget();
+        
+        if(selectedChars.length === currentTargetString.length) {
+            checkAnswer();
+        }
+    }
+
+    function resetCurrent() {
+        selectedChars.forEach(item => {
+            item.elem.style.visibility = 'visible';
+        });
+        selectedChars = [];
+        renderTarget();
+        document.getElementById('feedback-msg').innerText = "";
+    }
+
+    function checkAnswer() {
+        const userAnswer = selectedChars.map(c => c.text).join('');
+        const feedback = document.getElementById('feedback-msg');
+        
+        if(userAnswer === currentTargetString) {
+            feedback.innerText = "✨ 答對了！太厲害了！ ✨";
+            feedback.className = "feedback correct";
+            setTimeout(() => {
+                currentQIndex++;
+                if(currentQIndex < currentQuotes.length) {
+                    loadQuestion();
+                } else {
+                    endGame();
+                }
+            }, 1000);
+        } else {
+            feedback.innerText = "❌ 順序好像有點不對，再試一次吧！";
+            feedback.className = "feedback wrong";
+            setTimeout(resetCurrent, 1500);
+        }
+    }
+
+    function endGame() {
+        clearInterval(timerInterval);
+        const totalSeconds = Math.floor((Date.now() - startTime) / 1000);
+        
+        document.getElementById('game-screen').classList.add('hidden');
+        document.getElementById('result-screen').classList.remove('hidden');
+        
+        document.getElementById('final-msg').innerText = `太棒了 ${currentUser}！你用了 ${formatTime(totalSeconds)} 完成挑戰！`;
+        
+        saveDataToCloud(totalSeconds);
+    }
+
+    function saveDataToCloud(time) {
+        // 第一步：將成績上傳到 Google Sheets
+        const saveUrl = `${GOOGLE_SCRIPT_URL}?action=save&name=${encodeURIComponent(currentUser)}&time=${time}`;
+        
+        fetch(saveUrl)
+            .then(response => response.json())
+            .then(data => {
+                // 上傳成功後，第二步：拉取最新排行榜
+                getLeaderboardFromCloud();
+            })
+            .catch(error => {
+                console.error('儲存錯誤:', error);
+                document.getElementById('loading-msg').innerText = "⚠️ 數據同步失敗，請檢查網絡設定或聯絡老師。";
+            });
+    }
+
+    function getLeaderboardFromCloud() {
+        const getUrl = `${GOOGLE_SCRIPT_URL}?action=get`;
+        
+        fetch(getUrl)
+            .then(response => response.json())
+            .then(data => {
+                document.getElementById('loading-msg').classList.add('hidden');
+                document.getElementById('leaderboard-table').classList.remove('hidden');
+                
+                const tbody = document.getElementById('leaderboard-body');
+                tbody.innerHTML = '';
+                
+                if (data.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="3">目前還沒有紀錄，你就是第一名！</td></tr>';
+                    return;
+                }
+                
+                data.forEach((entry, index) => {
+                    const tr = document.createElement('tr');
+                    const medal = index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : `${index + 1}`;
+                    tr.innerHTML = `
+                        <td>${medal}</td>
+                        <td>${entry.name}</td>
+                        <td>${formatTime(entry.time)}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            })
+            .catch(error => {
+                console.error('獲取排行榜錯誤:', error);
+                document.getElementById('loading-msg').innerText = "⚠️ 無法載入排行榜。";
+            });
+    }
+</script>
+
+</body>
+</html>
